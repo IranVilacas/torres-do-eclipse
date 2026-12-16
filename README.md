@@ -2,6 +2,13 @@
 
 Jogo original de batalha de cartas e torres em tempo real para Android, iOS e Web (React Native + Expo + TypeScript). Inspirado apenas no gênero: marca, personagens, cartas e arte são próprios.
 
+## Nova direção de arte realista (v1.4) — visual refeito do zero
+- **Arte medieval realista original gerada para o jogo** (sem marca/personagens/assets de terceiros): arena renderizada com rio, pontes de madeira, muralhas de pedra, tochas e grama texturizada (`assets/arena.jpg`).
+- **Personagens 3D-like com fundo transparente** (`assets/sprites/`): cavaleiro de armadura/capa, mago, arqueira, dragão, lobo, esqueleto, curandeira, imperatriz, torre de cristal, forja, balista e meteoro — sombra de contato, anel do time, inimigo espelhado, unidades grandes maiores e profundidade pseudo-3D (menores no topo).
+- **Castelos realistas** azul/vermelho (Rei e torres laterais) com pedra/telhado/bandeiras, fumaça ao tomar dano, Rei dormindo até ser provocado e escombros ao cair.
+- **Menu** com banner da arena e heróis; ícone/splash novos com o castelo azul.
+- **Performance**: sprites otimizados (~2,6 MB no total), arena JPG leve, fundo memoizado, efeitos limitados, tick de 50ms. Mecânicas, 43 cartas e online preservados.
+
 ## Visual e gameplay (v1.3)
 - **Personagens medievais originais desenhados em código**: cavaleiros de elmo/pluma/escudo/espada, magos de chapéu/cajado, arqueiros de capuz/arco, dragões alados que batem as asas, feras, mortos-vivos, curandeiros e construções de pedra.
 - **Castelos** com torres laterais, telhados, bandeiras tremulando, portão, ameias e Rei que dorme até ser provocado; torre destruída vira escombros com explosão e tremor de tela.

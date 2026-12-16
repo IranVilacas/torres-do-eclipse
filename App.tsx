@@ -1,87 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {View,Text,Pressable,StyleSheet,ScrollView,LayoutChangeEvent,TextInput} from 'react-native';
+import {View,Text,Pressable,StyleSheet,ScrollView,LayoutChangeEvent,TextInput,Image} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {StatusBar} from 'expo-status-bar';
-import {CARDS,cardById,createBattle,deploy,tick,reward,defaultProgress,arenaName,arenaFor,openChest,toggleDeck,EMOTES,Battle,Progress,Unit,Tower,RARITIES,rarityColor,deckAverageCost,abilityTags,sanitizeDeck,cardArchetype,canDeployAt,deployMinY,SPELL_RADIUS,Card} from './src/game';
+import {CARDS,cardById,createBattle,deploy,tick,reward,defaultProgress,arenaName,arenaFor,openChest,toggleDeck,EMOTES,Battle,Progress,RARITIES,rarityColor,deckAverageCost,abilityTags,sanitizeDeck,deployMinY,SPELL_RADIUS} from './src/game';
 import {createRoom,validRoomCode,onlineConfigured,connectRoom} from './src/online';
-
-/* Personagens medievais originais desenhados em código (sem assets de terceiros) */
-function Character({card,side,size=34,phase=0}:{card:Card;side:'player'|'enemy';size?:number;phase?:number}){
- const a=cardArchetype(card);const main=card.color;const team=side==='player'?'#2563eb':'#dc2626';
- const bob=Math.sin(phase)*1.6;const flap=Math.sin(phase*2.2)*14;
- const skin='#f2c79b';
- return(<View style={{width:size,height:size*1.12,alignItems:'center',justifyContent:'flex-end'}}>
-  <View style={{position:'absolute',bottom:0,width:size*.78,height:size*.16,borderRadius:99,backgroundColor:'rgba(0,0,0,.35)'}}/>
-  <View style={{transform:[{translateY:bob}],alignItems:'center'}}>
-  {a==='dragon'&&(<View style={{alignItems:'center'}}>
-    <View style={{position:'absolute',left:-size*.42,top:size*.18,width:size*.5,height:size*.34,backgroundColor:main,borderTopLeftRadius:size*.4,borderBottomRightRadius:size*.3,opacity:.92,transform:[{rotate:`${-18-flap}deg`}]}}/>
-    <View style={{position:'absolute',right:-size*.42,top:size*.18,width:size*.5,height:size*.34,backgroundColor:main,borderTopRightRadius:size*.4,borderBottomLeftRadius:size*.3,opacity:.92,transform:[{rotate:`${18+flap}deg`}]}}/>
-    <View style={{flexDirection:'row',gap:size*.28}}><View style={horn(size)}/><View style={horn(size)}/></View>
-    <View style={{width:size*.62,height:size*.55,borderRadius:size*.3,backgroundColor:main,borderWidth:2,borderColor:'#7c2d12',alignItems:'center',justifyContent:'center'}}>
-      <Text style={{fontSize:size*.3}}>👁</Text><View style={{width:size*.34,height:size*.16,backgroundColor:'#ffedd5',borderRadius:99,alignItems:'center'}}><Text style={{fontSize:size*.14,lineHeight:size*.16}}>▼▼</Text></View></View>
-    <View style={{width:size*.44,height:size*.3,backgroundColor:'#ffedd5',borderBottomLeftRadius:size*.2,borderBottomRightRadius:size*.2,borderWidth:2,borderColor:main}}/>
-  </View>)}
-  {a==='mage'||a==='royal'||a==='healer'?(<View style={{alignItems:'center'}}>
-    {a==='royal'?<Text style={{fontSize:size*.34,lineHeight:size*.36}}>👑</Text>:
-    <View style={{alignItems:'center'}}><View style={{width:0,height:0,borderLeftWidth:size*.24,borderRightWidth:size*.24,borderBottomWidth:size*.5,borderLeftColor:'transparent',borderRightColor:'transparent',borderBottomColor:main,transform:[{rotate:'-8deg'}]}}/>
-    <View style={{width:size*.62,height:size*.11,borderRadius:99,backgroundColor:main,marginTop:-2}}/></View>}
-    <View style={{width:size*.42,height:size*.42,borderRadius:99,backgroundColor:skin,borderWidth:2,borderColor:'#92400e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:size*.2}}>•‿•</Text></View>
-    <View style={{width:size*.58,height:size*.42,backgroundColor:main,borderTopLeftRadius:size*.28,borderTopRightRadius:size*.28,borderBottomLeftRadius:4,borderBottomRightRadius:4,borderWidth:2,borderColor:team,alignItems:'center'}}><Text style={{fontSize:size*.22,color:'#fff'}}>{a==='healer'?'✚':'✦'}</Text></View>
-    <View style={{position:'absolute',right:-size*.18,top:size*.42,width:3,height:size*.72,backgroundColor:'#92400e',borderRadius:2,transform:[{rotate:'12deg'}]}}/>
-    <View style={{position:'absolute',right:-size*.27,top:size*.34,width:size*.2,height:size*.2,borderRadius:99,backgroundColor:'#facc15',borderWidth:2,borderColor:'#fff'}}/>
-  </View>):null}
-  {a==='archer'&&(<View style={{alignItems:'center'}}>
-    <View style={{width:size*.55,height:size*.55,borderRadius:99,backgroundColor:main,alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:team}}>
-      <View style={{width:size*.4,height:size*.4,borderRadius:99,backgroundColor:skin,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:size*.18}}>•‿•</Text></View></View>
-    <View style={{width:size*.5,height:size*.4,backgroundColor:'#365314',borderTopLeftRadius:size*.24,borderTopRightRadius:size*.24,borderWidth:2,borderColor:team}}/>
-    <View style={{position:'absolute',right:-size*.3,top:size*.22,width:size*.42,height:size*.72,borderWidth:3,borderColor:'#92400e',borderLeftWidth:0,borderTopRightRadius:99,borderBottomRightRadius:99}}/>
-    <View style={{position:'absolute',right:-size*.05,top:size*.55,width:size*.5,height:2,backgroundColor:'#e2e8f0',transform:[{rotate:'-18deg'}]}}/>
-  </View>)}
-  {(a==='knight'||a==='undead'||a==='siege')&&(<View style={{alignItems:'center'}}>
-    <View style={{width:size*.14,height:size*.3,backgroundColor:team,borderTopLeftRadius:99,borderTopRightRadius:99}}/>
-    <View style={{width:size*.56,height:size*.52,backgroundColor:a==='undead'?'#e2e8f0':'#cbd5e1',borderTopLeftRadius:size*.28,borderTopRightRadius:size*.28,borderWidth:2,borderColor:'#475569',alignItems:'center',justifyContent:'center'}}>
-      <View style={{width:size*.36,height:4,backgroundColor:'#111827',borderRadius:2}}/><View style={{width:4,height:size*.2,backgroundColor:'#64748b'}}/></View>
-    <View style={{width:size*.62,height:size*.42,backgroundColor:main,borderTopLeftRadius:size*.2,borderTopRightRadius:size*.2,borderWidth:2,borderColor:team,alignItems:'center'}}><Text style={{fontSize:size*.2,color:'#fff'}}>{a==='undead'?'☠':'⚜'}</Text></View>
-    <View style={{position:'absolute',left:-size*.3,top:size*.62,width:size*.36,height:size*.46,backgroundColor:team,borderTopLeftRadius:4,borderTopRightRadius:4,borderBottomLeftRadius:size*.2,borderBottomRightRadius:size*.2,borderWidth:2,borderColor:'#facc15',alignItems:'center'}}><Text style={{color:'#fff',fontSize:size*.2}}>✦</Text></View>
-    <View style={{position:'absolute',right:-size*.34,top:size*.5,width:4,height:size*.62,backgroundColor:'#e2e8f0',borderRadius:2,transform:[{rotate:'38deg'}]}}/>
-  </View>)}
-  {a==='beast'&&(<View style={{alignItems:'center'}}>
-    <View style={{flexDirection:'row',gap:size*.3}}><View style={ear(size,main)}/><View style={ear(size,main)}/></View>
-    <View style={{width:size*.66,height:size*.55,borderRadius:size*.3,backgroundColor:main,borderWidth:2,borderColor:team,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:size*.24}}>•ᴥ•</Text></View>
-    <View style={{width:size*.58,height:size*.28,backgroundColor:main,borderRadius:99,borderWidth:2,borderColor:team}}/>
-  </View>)}
-  {a==='building'&&(<View style={{alignItems:'center'}}>
-    <View style={{width:size*.7,height:size*.2,backgroundColor:'#78716c',borderWidth:2,borderColor:'#44403c',flexDirection:'row',justifyContent:'space-around'}}>{[0,1,2].map(i=><View key={i} style={{width:size*.14,height:size*.18,backgroundColor:'#a8a29e'}}/>)}</View>
-    <View style={{width:size*.78,height:size*.62,backgroundColor:'#a8a29e',borderWidth:2,borderColor:'#57534e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:size*.32,color:main}}>{card.icon}</Text></View>
-  </View>)}
-  {a==='spell'&&<Text style={{fontSize:size*.95,color:main,textShadowColor:'#fff',textShadowRadius:6}}>{card.icon}</Text>}
-  </View></View>);
-}
-const horn=(size:number)=>({width:0,height:0,borderLeftWidth:size*.09,borderRightWidth:size*.09,borderBottomWidth:size*.24,borderLeftColor:'transparent',borderRightColor:'transparent',borderBottomColor:'#ffedd5'} as const);
-const ear=(size:number,c:string)=>({width:0,height:0,borderLeftWidth:size*.12,borderRightWidth:size*.12,borderBottomWidth:size*.26,borderLeftColor:'transparent',borderRightColor:'transparent',borderBottomColor:c} as const);
-
-function Castle({t,elapsed}:{t:Tower;elapsed:number}){
- const team=t.side==='player'?'#2563eb':'#dc2626';const king=t.kind==='king';
- const awake=!king||t.hp<t.maxHp;
- if(t.hp<=0)return(<View style={{alignItems:'center'}}><Text style={{fontSize:22}}>🪨💨</Text><Text style={s.rubble}>destruída</Text></View>);
- return(<View style={{alignItems:'center'}}>
-  <View style={{flexDirection:'row',alignItems:'flex-end'}}>
-   <View style={[s.turret,{height:king?34:26}]}><View style={[s.roof,{borderBottomColor:team}]}/></View>
-   <View style={{alignItems:'center'}}>
-     <View style={{width:3,height:king?20:14,backgroundColor:'#78350f'}}/>
-     <View style={{position:'absolute',top:1,left:'52%',width:king?22:16,height:king?13:10,backgroundColor:team,borderTopRightRadius:8,borderBottomRightRadius:8,transform:[{skewY:`${Math.sin(elapsed*3+t.x)*6}deg`}],alignItems:'center'}}><Text style={{color:'#fff',fontSize:9}}>{king?'👑':'✦'}</Text></View>
-     <View style={[s.keep,{width:king?52:42,height:king?46:36}]}>
-       <View style={s.crenel}>{[0,1,2,3].map(i=><View key={i} style={s.merlon}/>)}</View>
-       <Text style={{fontSize:king?22:17}}>{king?(awake?'👑':'😴'):'🏹'}</Text>
-       <View style={s.gate}/>
-     </View>
-   </View>
-   <View style={[s.turret,{height:king?34:26}]}><View style={[s.roof,{borderBottomColor:team}]}/></View>
-  </View>
-  <View style={[s.hpPill,{backgroundColor:team}]}><Text style={s.hpPillText}>❤ {Math.ceil(t.hp)}</Text></View>
-  <View style={s.towerBar}><View style={[s.hpFill,{width:`${Math.max(0,t.hp/t.maxHp*100)}%`,backgroundColor:t.hp/t.maxHp>.35?'#22c55e':'#ef4444'}]}/></View>
- </View>);
-}
+import {Character,Castle,ArenaBackground,LightingOverlay} from './src/art';
+import {depthScale} from './src/visual';
 
 export default function App(){
  const [screen,setScreen]=useState<'menu'|'battle'|'deck'|'online'>('menu');
@@ -106,8 +30,10 @@ export default function App(){
  const arena=arenaFor(progress.trophies);
 
  if(screen==='menu')return(<ScrollView contentContainerStyle={s.root}><StatusBar style="light"/>
-  <Text style={s.crest}>🏰</Text><Text style={s.title}>TORRES DO ECLIPSE</Text><Text style={s.sub}>Cavaleiros, magos, arqueiros e dragões em batalha de cartas</Text>
-  <View style={s.heroRow}>{['cavaleiro','mago','arqueiras','dragao'].map((id,i)=><Character key={id} card={cardById(id)} side="player" size={54} phase={i*1.4}/>)}</View>
+  <View style={s.banner}><Image source={require('./assets/arena.jpg')} resizeMode="cover" style={StyleSheet.absoluteFill}/>
+   <View style={s.bannerShade}><Text style={s.title}>TORRES DO ECLIPSE</Text>
+   <Text style={s.sub}>Cavaleiros, magos, arqueiros e dragões em batalha de cartas</Text></View></View>
+  <View style={s.heroRow}>{['cavaleiro','mago','arqueiras','dragao'].map((id,i)=><Character key={id} card={cardById(id)} side="player" size={62} phase={i*1.4}/>)}</View>
   <View style={s.panel}><Text style={s.white}>🏆 {progress.trophies} troféus · {arenaName(progress.trophies)}</Text>
   <Text style={s.muted}>Nível {progress.level} · 🪙 {progress.coins} · 💎 {progress.gems||0} · 🔥 sequência {progress.streak||0}</Text>
   <Text style={s.muted}>Vitórias {progress.wins} · Derrotas {progress.losses} · 👑 {progress.crowns||0}</Text>
@@ -159,23 +85,8 @@ export default function App(){
   <Pressable style={[s.arena,{backgroundColor:arena.color,transform:[{translateX:shakeX}]}]}
     onLayout={(e:LayoutChangeEvent)=>setSize({w:e.nativeEvent.layout.width,h:e.nativeEvent.layout.height})}
     onPressIn={e=>{if(selected)setPreview(coords(e))}} onPress={onArena}>
-   {/* tabuleiro xadrez medieval */}
-   {Array.from({length:16}).map((_,r)=>Array.from({length:9}).map((_,c)=>((r+c)%2===0)&&(
-     <View key={r+'-'+c} pointerEvents="none" style={{position:'absolute',left:`${c*100/9}%`,top:`${r*100/16}%`,width:`${100/9}%`,height:`${100/16}%`,backgroundColor:'rgba(255,255,255,.055)'}}/>)))}
-   <View pointerEvents="none" style={[s.halfTint,{top:0,backgroundColor:'rgba(220,38,38,.10)'}]}/>
-   <View pointerEvents="none" style={[s.halfTint,{bottom:0,backgroundColor:'rgba(37,99,235,.12)'}]}/>
-   {/* zona de invocação */}
+   <ArenaBackground color={arena.color} accent={arena.accent} t={Math.floor(b.elapsed*4)/4}/>
    {selCard&&selCard.count>0&&<View pointerEvents="none" style={[s.deployZone,{top:`${84/160*100}%`}]}><Text style={s.zoneText}>▼ sua zona de invocação ▼</Text></View>}
-   {/* rio animado + pontes de pedra */}
-   <View pointerEvents="none" style={s.river}>
-     {Array.from({length:7}).map((_,i)=><Text key={i} style={[s.wave,{left:`${((i*17+b.elapsed*9)%105)-5}%`}]}>〰</Text>)}
-   </View>
-   {[18,70].map(left=>(<View key={left} pointerEvents="none" style={[s.bridge,{left:`${left}%`}]}>
-     {[0,1,2,3].map(i=><View key={i} style={s.plank}/>)}</View>))}
-   <Text style={[s.deco,{left:'2%',top:'6%'}]}>🌲</Text>
-   <Text style={[s.deco,{right:'2%',top:'38%'}]}>🌲</Text>
-   <Text style={[s.deco,{left:'2%',bottom:'8%'}]}>🪨</Text>
-   <Text style={[s.deco,{right:'2%',bottom:'30%'}]}>🌲</Text>
    {/* prévia de invocação / raio do feitiço */}
    {selCard&&preview&&(<View pointerEvents="none" style={{position:'absolute',left:`${preview.x-(selCard.count===0?SPELL_RADIUS:9)}%`,top:`${(preview.y-(selCard.count===0?SPELL_RADIUS:9))/160*100}%`,width:`${(selCard.count===0?SPELL_RADIUS:9)*2}%`,aspectRatio:1,borderRadius:999,borderWidth:2,borderStyle:'dashed',borderColor:'#facc15',backgroundColor:'rgba(250,204,21,.18)',alignItems:'center',justifyContent:'center'}}>
      <Character card={selCard} side="player" size={40}/></View>)}
@@ -183,7 +94,7 @@ export default function App(){
    {b.towers.map(t=>(<View key={t.id} pointerEvents="none" style={[s.towerWrap,{left:`${t.x-(t.kind==='king'?11:9)}%`,top:`${t.y/160*100-(t.kind==='king'?6.5:5.5)}%`,width:t.kind==='king'?'22%':'18%'}]}>
      <Castle t={t} elapsed={b.elapsed}/></View>))}
    {/* unidades */}
-   {[...b.units].sort((a,z)=>a.y-z.y).map(u=>{const c=cardById(u.cardId);const sz=u.flying?40:36;return(
+   {[...b.units].sort((a,z)=>a.y-z.y).map(u=>{const c=cardById(u.cardId);const sz=Math.round((u.flying?46:42)*depthScale(u.y)*(c.hp>1600?1.4:c.hp>850?1.18:1));return(
     <View key={u.id} pointerEvents="none" style={[s.unitWrap,{left:`${u.x-6}%`,top:`${u.y/160*100-4.6}%`,width:'12%',transform:[{translateY:u.flying?-7:0}]}]}>
      <Character card={c} side={u.side} size={sz} phase={b.elapsed*7+u.id}/>
      {!!(u.shield&&u.shield>0)&&<Text style={s.status}>🛡</Text>}
@@ -204,6 +115,7 @@ export default function App(){
          <Text style={{position:'absolute',alignSelf:'center',top:'32%',fontSize:f.kind==='explosion'?30:17}}>{f.kind==='explosion'?'💥':(f.icon||'✦')}</Text></View>)}
      return(<Text key={f.id} style={{position:'absolute',left:`${f.x-14}%`,width:'28%',top:`${(f.y-p*9)/160*100}%`,textAlign:'center',color:f.color,fontWeight:'900',fontSize:f.kind==='heal'?13:14,opacity:1-p*.7,textShadowColor:'#000',textShadowRadius:3}}>{f.text}</Text>);
    })}
+   <LightingOverlay/>
    {!!emote&&<View pointerEvents="none" style={s.emoteBubble}><Text style={{fontSize:17}}>{emote}</Text></View>}
    {b.over&&(<View style={s.overlay}>
      <Text style={{fontSize:54}}>{b.winner==='player'?'🏆':b.winner==='enemy'?'💀':'🤝'}</Text>
@@ -238,6 +150,8 @@ const s=StyleSheet.create({
  root:{flexGrow:1,backgroundColor:'#0b1026',alignItems:'center',justifyContent:'center',padding:22,gap:13},
  deckRoot:{flex:1,backgroundColor:'#0b1026',alignItems:'center',padding:18,paddingTop:42,gap:10},
  battleRoot:{flex:1,backgroundColor:'#0b1026',paddingTop:34,paddingHorizontal:7,paddingBottom:7},
+ banner:{width:'100%',height:190,borderRadius:20,overflow:'hidden',borderWidth:2,borderColor:'#f59e0b'},
+ bannerShade:{flex:1,backgroundColor:'rgba(2,6,23,.38)',alignItems:'center',justifyContent:'flex-end',padding:14,gap:4},
  crest:{fontSize:58},title:{fontSize:29,fontWeight:'900',color:'#facc15',textAlign:'center',textShadowColor:'#92400e',textShadowRadius:8},
  title2:{fontSize:26,fontWeight:'900',color:'#fff'},sub:{color:'#cbd5e1',fontSize:15,textAlign:'center'},
  white:{color:'#fff',fontWeight:'700'},muted:{color:'#94a3b8',textAlign:'center'},mutedLeft:{color:'#94a3b8'},
@@ -290,7 +204,7 @@ const s=StyleSheet.create({
  elixirFillCell:{height:'100%',backgroundColor:'#e879f9'},
  hand:{flexDirection:'row',gap:6,alignItems:'stretch',paddingTop:4},
  handCard:{flex:1,backgroundColor:'#1e293b',borderWidth:3,borderRadius:15,alignItems:'center',padding:4,overflow:'hidden'},
- handArt:{width:'100%',height:58,borderRadius:11,alignItems:'center',justifyContent:'center'},
+ handArt:{width:'100%',height:66,borderRadius:11,alignItems:'center',justifyContent:'center'},
  cardName:{color:'#fff',fontSize:10,fontWeight:'900',textAlign:'center',minHeight:24},cardLvl:{color:'#94a3b8',fontSize:9,fontWeight:'700'},
  costBadge:{position:'absolute',left:3,top:3,width:24,height:24,borderRadius:99,backgroundColor:'#c026d3',borderWidth:2,borderColor:'#f5d0fe',alignItems:'center',justifyContent:'center'},
  costBadgeText:{color:'#fff',fontWeight:'900',fontSize:13},

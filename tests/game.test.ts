@@ -47,3 +47,8 @@ test('rei dorme até ser provocado e torre gera explosão',()=>{const b=createBa
  const b2=createBattle();b2.towers.find(t=>t.id==='el')!.hp=1;deploy(b2,'player','cavaleiro',22,44);
  for(let i=0;i<80&&b2.towers.find(t=>t.id==='el')!.hp>0;i++)tick(b2,.05);
  assert.ok(b2.fx.some(f=>f.kind==='explosion')||b2.shake>0||b2.log.includes('Torre'))});
+import {shadeColor,mixColor,groundSpeckles,flicker,wingAngle,depthScale} from '../src/visual';
+test('visual realista: sombreamento e mistura de cor',()=>{assert.equal(shadeColor('#000000',1),'#ffffff');assert.equal(shadeColor('#ffffff',-1),'#000000');assert.equal(shadeColor('#808080',0),'#808080');assert.equal(mixColor('#000000','#ffffff',.5),'#808080');assert.equal(shadeColor('invalida',.5),'invalida')});
+test('textura determinística e animações limitadas',()=>{const a=groundSpeckles(50,360,576,11),b=groundSpeckles(50,360,576,11);assert.deepEqual(a,b);assert.ok(a.every(p=>p.x>=0&&p.x<=360&&p.y>=0&&p.y<=576));
+ for(let i=0;i<50;i++){assert.ok(flicker(i*.37)>=.4&&flicker(i*.37)<=1);assert.ok(Math.abs(wingAngle(i))<=16)}
+ assert.ok(depthScale(0)<depthScale(160));assert.ok(depthScale(-99)>=.8&&depthScale(999)<=1.15)});
