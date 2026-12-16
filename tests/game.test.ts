@@ -11,8 +11,19 @@ test('progressão recompensa vitória',()=>{const p=reward(defaultProgress(),'pl
 test('cartas próprias suficientes',()=>{assert.ok(CARDS.length>=10);assert.equal(new Set(CARDS.map(c=>c.id)).size,CARDS.length)});
 import {arenaFor,openChest,toggleDeck,ARENAS} from '../src/game';
 import {makeRoomCode,validRoomCode,createRoom,joinRoom,onlineConfigured} from '../src/online';
-test('18 cartas com habilidades',()=>{assert.equal(CARDS.length,18);assert.ok(CARDS.some(c=>c.flying));assert.ok(CARDS.some(c=>c.kind==='building'));assert.ok(CARDS.some(c=>c.heal))});
+test('coleção completa com habilidades',()=>{assert.ok(CARDS.length>=40);assert.ok(CARDS.some(c=>c.flying));assert.ok(CARDS.some(c=>c.kind==='building'));assert.ok(CARDS.some(c=>c.heal))});
 test('arenas e baú',()=>{assert.equal(ARENAS.length,6);assert.equal(arenaFor(1600).name,'Trono do Eclipse');const p=openChest(defaultProgress());assert.equal(p.chests,0);assert.ok(p.coins>300)});
 test('deck troca mantendo 8',()=>{const p=toggleDeck(defaultProgress(),'dragao');assert.equal(p.deck.length,8);assert.ok(p.deck.includes('dragao'))});
 test('sala online código',()=>{const r=createRoom('Iran',()=>0.5);assert.ok(validRoomCode(r.code));assert.equal(joinRoom(r,'Amigo').status,'matched');assert.equal(makeRoomCode(()=>0).length,6)});
 test('online sem config fica offline',()=>{assert.equal(onlineConfigured(),false)});
+import {RARITIES,cardsByRarity,deckAverageCost,abilityTags,sanitizeDeck,damageUnit} from '../src/game';
+test('pelo menos 40 cartas próprias e únicas',()=>{assert.ok(CARDS.length>=40);assert.equal(new Set(CARDS.map(c=>c.name)).size,CARDS.length);for(const r of RARITIES)assert.ok(cardsByRarity(r).length>=5,r)});
+test('cartas balanceadas: custo e atributos sãos',()=>{for(const c of CARDS){assert.ok(c.cost>=2&&c.cost<=8,c.id);assert.ok(c.desc.length>3,c.id);if(c.count>0){assert.ok(c.hp>=150&&c.hp<=4000,c.id);assert.ok(c.dmg>=0&&c.dmg<=400,c.id)}else{assert.equal(c.kind,'spell',c.id)}}
+ assert.ok(CARDS.some(c=>c.cost<=2));assert.ok(CARDS.some(c=>c.cost>=7));assert.ok(CARDS.filter(c=>c.kind==='spell').length>=5);assert.ok(CARDS.filter(c=>c.kind==='building').length>=4)});
+test('novas habilidades presentes',()=>{for(const k of ['shield','slow','stun','poison','elixirGen','spawns','rebirth'] as const)assert.ok(CARDS.some(c=>c[k]),k);assert.ok(abilityTags(CARDS.find(c=>c.id==='fenix')!).includes('Renasce'))});
+test('escudo absorve dano',()=>{const b=createBattle();b.elixir=10;deploy(b,'player','guardiao',50,110);const u=b.units[0];const hp=u.hp;damageUnit(u,300);assert.equal(u.hp,hp);assert.equal(u.shield,350)});
+test('geada atordoa e névoa envenena',()=>{const b=createBattle();deploy(b,'enemy','cavaleiro',50,60);b.elixir=10;deploy(b,'player','geada',50,60);assert.ok((b.units[0].stunT||0)>0);const hp=b.units[0].hp;b.elixir=10;deploy(b,'player','nevoa',50,60);for(let i=0;i<20;i++)tick(b,.1);assert.ok(b.units.length===0||b.units[0].hp<hp)});
+test('forja gera elixir e invocadora invoca',()=>{const b=createBattle();b.elixir=10;deploy(b,'player','forja',30,125);b.elixir=0;for(let i=0;i<75;i++)tick(b,.1);assert.ok(b.elixir>=1);
+ const b2=createBattle();b2.elixir=10;deploy(b2,'player','invocadora',50,120);const n=b2.units.length;for(let i=0;i<45;i++)tick(b2,.1);assert.ok(b2.units.length>n||b2.units.some(u=>u.cardId==='esqueletos'))});
+test('fênix renasce uma vez',()=>{const b=createBattle();b.elixir=10;deploy(b,'player','fenix',50,110);const u=b.units[0];u.hp=1;damageUnit(u,999);tick(b,.1);assert.ok(b.units.some(x=>x.cardId==='fenix'&&x.hp>0))});
+test('deck sanitizado e rotação da mão',()=>{assert.equal(sanitizeDeck(['fenix','fenix','invalida']).length,8);const b=createBattle(['fenix','meteoro','sombra','serafim','leviata','imperatriz','colosso','geada']);b.elixir=10;deploy(b,'player','fenix',50,110);assert.ok(b.hand.includes('leviata'));assert.equal(b.next,'imperatriz');assert.ok(deckAverageCost(b.deck)>0)});

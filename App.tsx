@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {View,Text,Pressable,StyleSheet,ScrollView,Dimensions,LayoutChangeEvent,TextInput} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {StatusBar} from 'expo-status-bar';
-import {CARDS,cardById,createBattle,deploy,tick,reward,defaultProgress,arenaName,arenaFor,openChest,toggleDeck,EMOTES,Battle,Progress} from './src/game';
+import {CARDS,cardById,createBattle,deploy,tick,reward,defaultProgress,arenaName,arenaFor,openChest,toggleDeck,EMOTES,Battle,Progress,RARITIES,rarityColor,deckAverageCost,abilityTags,sanitizeDeck} from './src/game';
 import {createRoom,validRoomCode,onlineConfigured,connectRoom} from './src/online';
 
 export default function App(){
@@ -12,7 +12,8 @@ export default function App(){
  const [selected,setSelected]=useState<string|null>(null);
  const [size,setSize]=useState({w:360,h:560});
  const rewarded=useRef(false);const [roomCode,setRoomCode]=useState('');const [onlineMsg,setOnlineMsg]=useState('');const [emote,setEmote]=useState('');
- useEffect(()=>{AsyncStorage.getItem('torres-progress').then(v=>{if(v)setProgress({...defaultProgress(),...JSON.parse(v)})})},[]);
+ const [filter,setFilter]=useState('Todas');const [search,setSearch]=useState('');
+ useEffect(()=>{AsyncStorage.getItem('torres-progress').then(v=>{if(v){const saved=JSON.parse(v);const base=defaultProgress();setProgress({...base,...saved,cardLevels:{...base.cardLevels,...(saved.cardLevels||{})},deck:sanitizeDeck(saved.deck)})}})},[]);
  useEffect(()=>{AsyncStorage.setItem('torres-progress',JSON.stringify(progress))},[progress]);
  useEffect(()=>{if(screen!=='battle'||!battle||battle.over)return;const id=setInterval(()=>setBattle(b=>b?{...tick(b,.1,progress.cardLevels)}:b),100);return()=>clearInterval(id)},[screen,battle?.over]);
  useEffect(()=>{if(battle?.over&&!rewarded.current){rewarded.current=true;setProgress(p=>reward(p,battle.winner))}},[battle?.over]);
@@ -26,15 +27,26 @@ export default function App(){
   <View style={s.panel}><Text style={s.white}>🏆 {progress.trophies} troféus · {arenaName(progress.trophies)}</Text>
   <Text style={s.muted}>Nível {progress.level} · 🪙 {progress.coins} · 💎 {progress.gems||0} · 🔥 sequência {progress.streak||0}</Text><Text style={s.muted}>Vitórias {progress.wins} · Derrotas {progress.losses} · 👑 {progress.crowns||0}</Text></View>
   <Pressable style={s.big} onPress={start}><Text style={s.bigText}>⚔ BATALHAR</Text></Pressable>
-  <Pressable style={s.btn} onPress={()=>setScreen('deck')}><Text style={s.white}>🃏 Cartas e deck (18)</Text></Pressable>
+  <Pressable style={s.btn} onPress={()=>setScreen('deck')}><Text style={s.white}>🃏 Coleção e deck ({CARDS.length} cartas)</Text></Pressable>
   <Pressable style={s.btn} onPress={()=>setScreen('online')}><Text style={s.white}>🌐 Online com amigo (código)</Text></Pressable>
   {(progress.chests||0)>0&&<Pressable style={s.btn} onPress={()=>setProgress(p=>openChest(p))}><Text style={s.white}>🎁 Abrir baú ({progress.chests})</Text></Pressable>}
   <Text style={s.muted}>Selecione uma carta e toque na sua metade da arena. Destrua torres antes do tempo acabar!</Text></View>);
- if(screen==='deck')return(<View style={s.root}><StatusBar style="light"/><Text style={s.title2}>Minhas cartas</Text><Text style={s.muted}>🪙 {progress.coins}</Text>
-  <ScrollView style={{flex:1,width:'100%'}}>{CARDS.map(c=>{const lvl=progress.cardLevels[c.id]||1;return(<View key={c.id} style={s.cardRow}><Text style={{fontSize:34,color:c.color}}>{c.icon}</Text>
-   <View style={{flex:1}}><Text style={s.white}>{c.name} · Nv {lvl}</Text><Text style={s.muted}>{c.rarity} · 💧{c.cost} · {c.desc}</Text><Pressable onPress={()=>setProgress(p=>toggleDeck(p,c.id))}><Text style={{color:(progress.deck||[]).includes(c.id)?'#4ade80':'#94a3b8',fontWeight:'800'}}>{(progress.deck||[]).includes(c.id)?'✓ No deck':'＋ Usar no deck'}</Text></Pressable></View>
-   <Pressable style={s.up} onPress={()=>upgrade(c.id)}><Text style={s.white}>↑ {lvl*100}</Text></Pressable></View>)})}</ScrollView>
-  <Pressable style={s.btn} onPress={()=>setScreen('menu')}><Text style={s.white}>Voltar</Text></Pressable></View>);
+ if(screen==='deck'){const kinds=['Todas',...RARITIES,'Tropas','Feitiços','Construções','No deck'];
+  const shown=CARDS.filter(c=>(filter==='Todas'||c.rarity===filter||(filter==='Tropas'&&(!c.kind||c.kind==='troop'))||(filter==='Feitiços'&&c.kind==='spell')||(filter==='Construções'&&c.kind==='building')||(filter==='No deck'&&(progress.deck||[]).includes(c.id)))&&c.name.toLowerCase().includes(search.trim().toLowerCase()));
+  return(<View style={s.root}><StatusBar style="light"/><Text style={s.title2}>Coleção ({CARDS.length})</Text>
+  <Text style={s.muted}>🪙 {progress.coins} · Deck {(progress.deck||[]).length}/8 · custo médio 💧{deckAverageCost(progress.deck||[])}</Text>
+  <TextInput value={search} onChangeText={setSearch} placeholder="Buscar carta…" placeholderTextColor="#64748b" style={[s.input,{width:'100%',fontSize:15,letterSpacing:0,textAlign:'left'}]}/>
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{maxHeight:44,width:'100%'}} contentContainerStyle={{gap:6,paddingVertical:4}}>
+   {kinds.map(k=><Pressable key={k} onPress={()=>setFilter(k)} style={[s.emote,filter===k&&{backgroundColor:'#f59e0b'}]}><Text style={filter===k?s.bigText:s.white}>{k}</Text></Pressable>)}
+  </ScrollView>
+  <ScrollView style={{flex:1,width:'100%'}}>{shown.map(c=>{const lvl=progress.cardLevels[c.id]||1;const inDeck=(progress.deck||[]).includes(c.id);return(<View key={c.id} style={[s.cardRow,{borderWidth:2,borderColor:inDeck?'#4ade80':rarityColor(c.rarity)}]}><Text style={{fontSize:34,color:c.color}}>{c.icon}</Text>
+   <View style={{flex:1}}><Text style={s.white}>{c.name} · Nv {lvl}</Text>
+   <Text style={{color:rarityColor(c.rarity),fontWeight:'800'}}>{c.rarity} · 💧{c.cost}{c.count>0?` · ❤${c.hp} ⚔${c.dmg}`:''}</Text>
+   <Text style={s.muted}>{c.desc}{abilityTags(c).length?` · ${abilityTags(c).join(' · ')}`:''}</Text>
+   <Pressable onPress={()=>setProgress(p=>toggleDeck(p,c.id))}><Text style={{color:inDeck?'#4ade80':'#94a3b8',fontWeight:'800'}}>{inDeck?'✓ No deck':'＋ Usar no deck'}</Text></Pressable></View>
+   <Pressable style={s.up} onPress={()=>upgrade(c.id)}><Text style={s.white}>↑ {lvl*100}</Text></Pressable></View>)})}
+   {shown.length===0&&<Text style={s.muted}>Nenhuma carta encontrada.</Text>}</ScrollView>
+  <Pressable style={s.btn} onPress={()=>setScreen('menu')}><Text style={s.white}>Voltar</Text></Pressable></View>);}
  if(screen==='online')return(<View style={s.root}><StatusBar style="light"/><Text style={s.title2}>🌐 Online com amigo</Text>
   <Text style={s.muted}>{onlineConfigured()?'Servidor configurado: crie ou entre numa sala.':'Online preparado via Supabase Realtime. Falta configurar o servidor (docs/online.md); por enquanto jogue contra a IA.'}</Text>
   <Pressable style={s.big} onPress={async()=>{const r=createRoom('Iran');setRoomCode(r.code);setOnlineMsg('Código da sala: '+r.code+' — passe para seu amigo');if(onlineConfigured()){try{await connectRoom(r.code,'Iran',m=>setOnlineMsg('Jogada recebida: '+(m.cardId||m.text||m.type)),n=>setOnlineMsg('Jogadores na sala: '+n))}catch(e:any){setOnlineMsg('Erro: '+e.message)}}}}><Text style={s.bigText}>Criar sala</Text></Pressable>
@@ -52,7 +64,7 @@ export default function App(){
      <Text style={{fontSize:t.kind==='king'?26:20}}>{t.kind==='king'?'👑':'♜'}</Text><View style={s.hpBar}><View style={[s.hpFill,{width:`${Math.max(0,t.hp/t.maxHp*100)}%`} ]}/></View>
      <Text style={s.hpText}>{Math.max(0,Math.ceil(t.hp))}</Text></View>))}
    {b.units.map(u=>(<View key={u.id} pointerEvents="none" style={[s.unit,{left:`${u.x-3.5}%`,top:`${u.y/160*100-2.2}%`,backgroundColor:u.color,borderColor:u.side==='player'?'#60a5fa':'#f87171'}]}>
-     <Text style={{fontSize:17}}>{u.icon}</Text><View style={s.hpBar}><View style={[s.hpFill,{width:`${Math.max(0,u.hp/u.maxHp*100)}%`} ]}/></View></View>))}
+     <Text style={{fontSize:17}}>{u.icon}{(u.shield&&u.shield>0)?'🛡':''}{(u.stunT&&u.stunT>0)?'💫':''}{(u.poisonT&&u.poisonT>0)?'☣':''}</Text><View style={s.hpBar}><View style={[s.hpFill,{width:`${Math.max(0,u.hp/u.maxHp*100)}%`} ]}/></View></View>))}
    {b.over&&(<View style={s.overlay}><Text style={s.title}>{b.winner==='player'?'🏆 VITÓRIA!':b.winner==='enemy'?'💀 DERROTA':'🤝 EMPATE'}</Text>
      <Pressable style={s.big} onPress={start}><Text style={s.bigText}>Jogar de novo</Text></Pressable>
      <Pressable style={s.btn} onPress={()=>setScreen('menu')}><Text style={s.white}>Menu</Text></Pressable></View>)}
