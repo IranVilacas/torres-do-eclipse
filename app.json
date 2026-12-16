@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Torres do Eclipse",
+    "slug": "torres-do-eclipse",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "torresdoeclipse",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f172a"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "br.com.torresdoeclipse.jogo",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "br.com.torresdoeclipse.jogo",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0f172a"
+      },
+      "versionCode": 1,
+      "permissions": []
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "name": "Torres do Eclipse",
+      "lang": "pt-BR",
+      "themeColor": "#0f172a",
+      "backgroundColor": "#0f172a",
+      "display": "standalone",
+      "description": "Batalhas de cartas e torres em tempo real contra IA."
+    },
+    "plugins": [
+      "expo-asset"
+    ],
+    "owner": "iranvilacasvrs-team",
+    "description": "Jogo original de batalha de cartas, elixir e torres em tempo real."
+  }
+}

@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createBattle,deploy,tick,reward,defaultProgress,CARDS} from '../src/game';
+test('batalha começa com 6 torres e mão de 4',()=>{const b=createBattle();assert.equal(b.towers.length,6);assert.equal(b.hand.length,4);assert.equal(b.elixir,5)});
+test('deploy gasta elixir e cria unidade',()=>{const b=createBattle();assert.equal(deploy(b,'player','lanceiro',50,110),true);assert.equal(b.elixir,2);assert.equal(b.units.length,1)});
+test('sem elixir não joga',()=>{const b=createBattle();b.elixir=1;assert.equal(deploy(b,'player','golem',50,110),false)});
+test('elixir regenera até 10',()=>{const b=createBattle();for(let i=0;i<300;i++)tick(b,.1);assert.ok(b.elixir<=10&&b.elixir>5)});
+test('unidade anda e ataca',()=>{const b=createBattle();deploy(b,'player','cavaleiro',22,110);const y=b.units[0].y;for(let i=0;i<100;i++)tick(b,.1);assert.ok(b.units.length===0||b.units[0].y<y||b.towers.some(t=>t.hp<t.maxHp))});
+test('feitiço causa dano em área',()=>{const b=createBattle();deploy(b,'enemy','lobos',50,60);const hp=b.units.reduce((a,u)=>a+u.hp,0);b.elixir=10;deploy(b,'player','chuva',50,60);assert.ok(b.units.reduce((a,u)=>a+u.hp,0)<hp)});
+test('destruir torre do rei vence',()=>{const b=createBattle();b.towers.find(t=>t.id==='ek')!.hp=0;tick(b,.1);assert.equal(b.winner,'player')});
+test('progressão recompensa vitória',()=>{const p=reward(defaultProgress(),'player');assert.equal(p.trophies,30);assert.equal(p.wins,1);assert.ok(p.coins>300)});
+test('cartas próprias suficientes',()=>{assert.ok(CARDS.length>=10);assert.equal(new Set(CARDS.map(c=>c.id)).size,CARDS.length)});
+import {arenaFor,openChest,toggleDeck,ARENAS} from '../src/game';
+import {makeRoomCode,validRoomCode,createRoom,joinRoom,onlineConfigured} from '../src/online';
+test('18 cartas com habilidades',()=>{assert.equal(CARDS.length,18);assert.ok(CARDS.some(c=>c.flying));assert.ok(CARDS.some(c=>c.kind==='building'));assert.ok(CARDS.some(c=>c.heal))});
+test('arenas e baú',()=>{assert.equal(ARENAS.length,6);assert.equal(arenaFor(1600).name,'Trono do Eclipse');const p=openChest(defaultProgress());assert.equal(p.chests,0);assert.ok(p.coins>300)});
+test('deck troca mantendo 8',()=>{const p=toggleDeck(defaultProgress(),'dragao');assert.equal(p.deck.length,8);assert.ok(p.deck.includes('dragao'))});
+test('sala online código',()=>{const r=createRoom('Iran',()=>0.5);assert.ok(validRoomCode(r.code));assert.equal(joinRoom(r,'Amigo').status,'matched');assert.equal(makeRoomCode(()=>0).length,6)});
+test('online sem config fica offline',()=>{assert.equal(onlineConfigured(),false)});
