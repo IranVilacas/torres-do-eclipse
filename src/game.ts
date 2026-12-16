@@ -57,23 +57,28 @@ export function damageUnit(u:Unit,amount:number){let rest=amount;if(u.shield&&u.
 function applyEffects(u:Unit,c:Card){if(c.slow){u.slowT=Math.max(u.slowT||0,c.slowDur||2);u.slowFactor=c.slow}if(c.stun)u.stunT=Math.max(u.stunT||0,c.stun);if(c.poison){u.poisonT=Math.max(u.poisonT||0,c.poisonDur||4);u.poisonDps=c.poison}}
 function spawnUnit(b:Battle,side:Side,c:Card,x:number,y:number,level=1):Unit{const hp=Math.round(c.hp*(1+(level-1)*.1));const u:Unit={id:b.seq++,cardId:c.id,side,x:Math.max(4,Math.min(96,x)),y:Math.max(4,Math.min(156,y)),hp,maxHp:hp,dmg:Math.round(c.dmg*(1+(level-1)*.1)),speed:c.speed,range:c.range,cool:0,icon:c.icon,color:c.color,splash:c.splash,heal:c.heal,flying:c.flying,targetsBuildings:c.targetsBuildings,ttl:c.kind==='building'?40:undefined,shield:c.shield?Math.round(c.shield*(1+(level-1)*.1)):undefined,slow:c.slow,slowDur:c.slowDur,stun:c.stun,poison:c.poison,poisonDur:c.poisonDur,elixirGen:c.elixirGen,genT:c.elixirGen,spawns:c.spawns,spawnEvery:c.spawnEvery,spawnT:c.spawnEvery,rebirth:c.rebirth,level};b.units.push(u);return u}
 export interface Tower{id:string;side:Side;kind:'king'|'side';x:number;y:number;hp:number;maxHp:number;cool:number}
-export interface Battle{time:number;elixir:number;enemyElixir:number;units:Unit[];towers:Tower[];hand:string[];next:string;queue:string[];deck:string[];enemyHand:string[];over:boolean;winner:Side|'draw'|null;log:string;aiTimer:number;seq:number}
+export interface Fx{id:number;kind:'burst'|'ring'|'text'|'projectile'|'deploy'|'explosion'|'heal';x:number;y:number;tx?:number;ty?:number;t:number;ttl:number;color:string;text?:string;icon?:string;size?:number}
+export const SPELL_RADIUS=18;
+export function addFx(b:Battle,fx:Omit<Fx,'id'|'t'>){b.fx.push({id:b.seq++,t:0,...fx});if(b.fx.length>90)b.fx.splice(0,b.fx.length-90)}
+export interface Battle{time:number;elapsed:number;fx:Fx[];overtime:boolean;shake:number;elixir:number;enemyElixir:number;units:Unit[];towers:Tower[];hand:string[];next:string;queue:string[];deck:string[];enemyHand:string[];over:boolean;winner:Side|'draw'|null;log:string;aiTimer:number;seq:number}
 export function sanitizeDeck(deck?:string[]):string[]{const valid=[...new Set((deck||[]).filter(id=>CARDS.some(c=>c.id===id)))];for(const c of CARDS){if(valid.length>=8)break;if(!valid.includes(c.id))valid.push(c.id)}return valid.slice(0,8)}
 export interface Progress{trophies:number;xp:number;level:number;coins:number;wins:number;losses:number;cardLevels:Record<string,number>;deck:string[];gems:number;chests:number;streak:number;bestStreak:number;crowns:number}
 export const defaultProgress=():Progress=>({trophies:0,xp:0,level:1,coins:300,wins:0,losses:0,cardLevels:Object.fromEntries(CARDS.map(c=>[c.id,1])),deck:CARDS.slice(0,8).map(c=>c.id),gems:25,chests:1,streak:0,bestStreak:0,crowns:0});
 const tower=(id:string,side:Side,kind:'king'|'side',x:number,y:number):Tower=>({id,side,kind,x,y,hp:kind==='king'?3200:1900,maxHp:kind==='king'?3200:1900,cool:0});
 export function createBattle(deck?:string[]):Battle{
  const d=sanitizeDeck(deck); const hand=d.slice(0,4); const queue=d.slice(4);
- return{time:180,elixir:5,enemyElixir:5,units:[],towers:[tower('ek','enemy','king',50,12),tower('el','enemy','side',22,30),tower('er','enemy','side',78,30),tower('pl','player','side',22,130),tower('pr','player','side',78,130),tower('pk','player','king',50,148)],hand,next:queue[0],queue,deck:d,enemyHand:d.slice(0,4),over:false,winner:null,log:'Destrua as torres inimigas!',aiTimer:2.5,seq:1};
+ return{time:180,elapsed:0,fx:[],overtime:false,shake:0,elixir:5,enemyElixir:5,units:[],towers:[tower('ek','enemy','king',50,12),tower('el','enemy','side',22,30),tower('er','enemy','side',78,30),tower('pl','player','side',22,130),tower('pr','player','side',78,130),tower('pk','player','king',50,148)],hand,next:queue[0],queue,deck:d,enemyHand:d.slice(0,4),over:false,winner:null,log:'Destrua as torres inimigas!',aiTimer:2.5,seq:1};
 }
 export const cardById=(id:string)=>CARDS.find(c=>c.id===id)!;
 export function deploy(b:Battle,side:Side,cardId:string,x:number,y:number,level=1):boolean{
  const c=cardById(cardId); const pool=side==='player'?b.elixir:b.enemyElixir;
  if(b.over||pool<c.cost)return false;
  if(side==='player'){b.elixir-=c.cost}else{b.enemyElixir-=c.cost}
+ addFx(b,{kind:c.count===0?'ring':'deploy',x,y,ttl:c.count===0?.75:.55,color:c.color,icon:c.icon,size:c.count===0?SPELL_RADIUS:10});
+ addFx(b,{kind:'text',x,y:y-7,ttl:.9,color:c.color,text:c.name});
  if(c.count===0){ // spell area
-   b.units.forEach(u=>{if(Math.hypot(u.x-x,u.y-y)<18){if(c.heal&&u.side===side)u.hp=Math.min(u.maxHp,u.hp+c.heal);else if(u.side!==side){damageUnit(u,c.dmg*(1+(level-1)*.1));applyEffects(u,c)}}});
-   b.towers.forEach(t=>{if(t.side!==side&&Math.hypot(t.x-x,t.y-y)<18)t.hp-=c.dmg*.45});
+   b.units.forEach(u=>{if(Math.hypot(u.x-x,u.y-y)<SPELL_RADIUS){if(c.heal&&u.side===side)u.hp=Math.min(u.maxHp,u.hp+c.heal);else if(u.side!==side){damageUnit(u,c.dmg*(1+(level-1)*.1));applyEffects(u,c)}}});
+   b.towers.forEach(t=>{if(t.side!==side&&Math.hypot(t.x-x,t.y-y)<SPELL_RADIUS)t.hp-=c.dmg*.45});
    b.log=`${c.name} caiu na arena!`;
  }else{
   for(let i=0;i<c.count;i++){const off=(i-(c.count-1)/2)*5;spawnUnit(b,side,c,x+off,y,level);}
@@ -82,9 +87,13 @@ export function deploy(b:Battle,side:Side,cardId:string,x:number,y:number,level=
  if(side==='player'){const idx=b.hand.indexOf(cardId);if(idx>=0){const incoming=b.queue.shift()||cardId;b.hand[idx]=incoming;b.queue.push(cardId);b.next=b.queue[0];}}
  return true;
 }
+export function deployMinY(b:Battle,x:number):number{const laneTower=x<50?'el':'er';const t=b.towers.find(t=>t.id===laneTower);return t&&t.hp<=0?50:84}
+export function canDeployAt(b:Battle,cardId:string,x:number,y:number):boolean{const c=cardById(cardId);if(c.count===0)return true;return y>=deployMinY(b,x)}
 function crowns(b:Battle,side:Side){return b.towers.filter(t=>t.side!==side&&t.hp<=0).length}
 export function tick(b:Battle,dt:number,levels:Record<string,number>={}):Battle{
  if(b.over)return b;
+ const towerHpBefore=new Map(b.towers.map(t=>[t.id,t.hp]));
+ b.elapsed+=dt;b.shake=Math.max(0,b.shake-dt*2);b.fx.forEach(f=>f.t+=dt);b.fx=b.fx.filter(f=>f.t<f.ttl);
  b.time=Math.max(0,b.time-dt); const rate=b.time<60?dt/1.4:dt/2.8;
  b.elixir=Math.min(10,b.elixir+rate); b.enemyElixir=Math.min(10,b.enemyElixir+rate);
  // AI
@@ -109,7 +118,7 @@ export function tick(b:Battle,dt:number,levels:Record<string,number>={}):Battle{
    const useUnit=!u.targetsBuildings&&targetUnit&&Math.hypot(targetUnit.x-u.x,targetUnit.y-u.y)<34;
    const tx=useUnit?targetUnit.x:targetTower?.x??50, ty=useUnit?targetUnit.y:targetTower?.y??80;
    const dist=Math.hypot(tx-u.x,ty-u.y);
-   if(dist<=u.range+3){ if(u.cool<=0){u.cool=1; const src=CARDS.find(c=>c.id===u.cardId); if(useUnit){damageUnit(targetUnit,u.dmg);if(src)applyEffects(targetUnit,src); if(u.splash)b.units.forEach(e=>{if(e.side!==u.side&&e!==targetUnit&&Math.hypot(e.x-targetUnit.x,e.y-targetUnit.y)<u.splash!){damageUnit(e,u.dmg*.6);if(src)applyEffects(e,src)}});} else if(targetTower)targetTower.hp-=u.dmg; if(u.heal)b.units.forEach(a=>{if(a.side===u.side&&a!==u&&Math.hypot(a.x-u.x,a.y-u.y)<20)a.hp=Math.min(a.maxHp,a.hp+u.heal!)});} }
+   if(dist<=u.range+3){ if(u.cool<=0){u.cool=1; const src=CARDS.find(c=>c.id===u.cardId); if(u.range>10)addFx(b,{kind:'projectile',x:u.x,y:u.y-3,tx:tx,ty:ty-3,ttl:.32,color:u.color,icon:u.heal?'✚':'•',size:3});else addFx(b,{kind:'burst',x:tx,y:ty-3,ttl:.35,color:u.color,size:5}); addFx(b,{kind:'text',x:tx,y:ty-8,ttl:.65,color:u.side==='player'?'#fde68a':'#fecaca',text:'-'+u.dmg}); if(useUnit){damageUnit(targetUnit,u.dmg);if(src)applyEffects(targetUnit,src); if(u.splash)b.units.forEach(e=>{if(e.side!==u.side&&e!==targetUnit&&Math.hypot(e.x-targetUnit.x,e.y-targetUnit.y)<u.splash!){damageUnit(e,u.dmg*.6);if(src)applyEffects(e,src)}});} else if(targetTower)targetTower.hp-=u.dmg; if(u.heal)b.units.forEach(a=>{if(a.side===u.side&&a!==u&&Math.hypot(a.x-u.x,a.y-u.y)<20)a.hp=Math.min(a.maxHp,a.hp+u.heal!);addFx(b,{kind:'heal',x:a.x,y:a.y-4,ttl:.6,color:'#4ade80',text:'+'+u.heal})});} }
    else { // bridge funnel
      let gx=tx,gy=ty; const crossing=(u.y-80)*(ty-80)<0;
      if(crossing&&!u.flying&&Math.abs(u.y-80)>4){gx=u.x<50?24:76;gy=80;}
@@ -117,13 +126,16 @@ export function tick(b:Battle,dt:number,levels:Record<string,number>={}):Battle{
    }
  }
  // towers shoot
- for(const t of b.towers){if(t.hp<=0)continue;t.cool-=dt;const foe=b.units.filter(u=>u.side!==t.side&&u.hp>0&&Math.hypot(u.x-t.x,u.y-t.y)<30).sort((a,z)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(z.x-t.x,z.y-t.y))[0];
-  if(foe&&t.cool<=0){t.cool=.9;damageUnit(foe,t.kind==='king'?95:75);}}
+ for(const t of b.towers){if(t.hp<=0)continue;if(t.kind==='king'&&t.hp>=t.maxHp&&b.towers.every(o=>o.side!==t.side||o.kind!=='side'||o.hp>0))continue;t.cool-=dt;const foe=b.units.filter(u=>u.side!==t.side&&u.hp>0&&Math.hypot(u.x-t.x,u.y-t.y)<30).sort((a,z)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(z.x-t.x,z.y-t.y))[0];
+  if(foe&&t.cool<=0){t.cool=.9;addFx(b,{kind:'projectile',x:t.x,y:t.y-6,tx:foe.x,ty:foe.y-3,ttl:.3,color:t.side==='player'?'#93c5fd':'#fca5a5',icon:'•',size:3});damageUnit(foe,t.kind==='king'?95:75);}}
  b.units.forEach(u=>{if(u.ttl!==undefined){u.ttl-=dt;if(u.ttl<=0)u.hp=0}
    if(u.hp<=0&&u.rebirth){u.rebirth=false;u.hp=Math.round(u.maxHp*.45);u.poisonT=0;u.stunT=0;u.slowT=0;b.log='A Fênix renasceu das cinzas!'}});
+ b.units.forEach(u=>{if(u.hp<=0)addFx(b,{kind:'burst',x:u.x,y:u.y-3,ttl:.5,color:u.color,icon:u.icon,size:7})});
  b.units=b.units.filter(u=>u.hp>0);
+ b.towers.forEach(t=>{if((towerHpBefore.get(t.id)||0)>0&&t.hp<=0){addFx(b,{kind:'explosion',x:t.x,y:t.y,ttl:1.1,color:t.side==='player'?'#60a5fa':'#f87171',size:18});addFx(b,{kind:'text',x:t.x,y:t.y-12,ttl:1.4,color:'#facc15',text:t.kind==='king'?'REI CAIU!':'TORRE DESTRUÍDA! 👑'});b.shake=1;b.log=t.kind==='king'?'O Rei caiu!':'Torre destruída! 👑'}});
  const ek=b.towers.find(t=>t.id==='ek')!,pk=b.towers.find(t=>t.id==='pk')!;
- if(ek.hp<=0||pk.hp<=0||b.time<=0){b.over=true;
+ if(b.time<=0&&ek.hp>0&&pk.hp>0&&!b.overtime&&crowns(b,'player')===crowns(b,'enemy')){b.overtime=true;b.time=60;b.log='PRORROGAÇÃO! Próxima torre vence!';addFx(b,{kind:'text',x:50,y:72,ttl:1.8,color:'#facc15',text:'⚡ PRORROGAÇÃO ⚡'})}
+ if(ek.hp<=0||pk.hp<=0||b.time<=0||(b.overtime&&crowns(b,'player')!==crowns(b,'enemy'))){b.over=true;
    if(ek.hp<=0)b.winner='player';else if(pk.hp<=0)b.winner='enemy';
    else{const pc=crowns(b,'player'),ec=crowns(b,'enemy');b.winner=pc>ec?'player':ec>pc?'enemy':'draw';}
    b.log=b.winner==='player'?'Vitória!':b.winner==='enemy'?'Derrota':'Empate';}
@@ -144,3 +156,15 @@ export const arenaFor=(t:number)=>[...ARENAS].reverse().find(a=>t>=a.min)||ARENA
 export function openChest(p:Progress):Progress{if(!p.chests)return p;const n={...p,chests:p.chests-1,coins:p.coins+150+Math.floor(Math.random()*150),gems:(p.gems||0)+5};return n}
 export function toggleDeck(p:Progress,id:string):Progress{const deck=p.deck?.length?p.deck:CARDS.slice(0,8).map(c=>c.id);if(deck.includes(id)){if(deck.length<=8)return p;return{...p,deck:deck.filter(d=>d!==id)}}if(deck.length>=8)return{...p,deck:[...deck.slice(1),id]};return{...p,deck:[...deck,id]}}
 export const EMOTES=['Boa jogada!','Uau!','Obrigado!','Boa sorte!','😎','👑'];
+export type Archetype='knight'|'mage'|'archer'|'dragon'|'beast'|'undead'|'building'|'spell'|'royal'|'healer'|'siege';
+export function cardArchetype(c:Card):Archetype{
+ if(c.kind==='spell')return'spell'; if(c.kind==='building')return'building';
+ if(['dragao','fenix','grifo','morcegos','serafim','leviata'].includes(c.id))return'dragon';
+ if(['mago','piromante','oraculo','invocadora','imperatriz','ceifadora'].includes(c.id))return c.id==='imperatriz'?'royal':'mage';
+ if(['arqueiras','fundibularios','besta','balista'].includes(c.id))return'archer';
+ if(['esqueletos','sombra'].includes(c.id))return'undead';
+ if(['fada','curandeiro','monge'].includes(c.id))return'healer';
+ if(['ariete','sapadores','golem','colosso','guardiao'].includes(c.id))return'siege';
+ if(['lobos','pantera'].includes(c.id))return'beast';
+ return'knight';
+}
